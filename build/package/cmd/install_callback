@@ -1,0 +1,20 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Called after the application files have been installed.
+#
+# Installs / repairs the driver and verifies that PWM write is available.
+# Fails the installation if the driver cannot be made writable, so a broken
+# install is visible in the app centre instead of silently degrading later.
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-${APPDEST}/var}"
+LOG="${TRIM_TEMP_LOGFILE:-${PKGVAR}/install.log}"
+
+mkdir -p "$PKGVAR" 2>/dev/null
+
+"${SCRIPT_DIR}/main" start >> "$LOG" 2>&1 \
+    || { echo "nct6683x: driver install failed" >> "$LOG" 2>/dev/null; exit 1; }
+
+exit 0

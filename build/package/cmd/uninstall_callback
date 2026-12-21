@@ -1,0 +1,6 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Called after the application files have been removed. Nothing left to clean:
+# the driver itself is handled by uninstall_init, and this app keeps no
+# persistent configuration or data worth deleting.
+exit 0

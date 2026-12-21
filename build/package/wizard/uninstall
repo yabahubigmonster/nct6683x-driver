@@ -1,0 +1,25 @@
+[
+  {
+    "stepTitle": "卸载方式",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "默认只卸载应用文件本身：已安装的驱动保持不动，依赖它的风扇控制应用不受影响。"
+      },
+      {
+        "type": "tips",
+        "helpText": "要「完全移除驱动」，请把下面的输入框改成 delete（区分大小写）。将从 updates/nct6683x 移除模块并卸载驱动，风扇交由 EC/BIOS 接管（不再重载主线）；此后依赖该驱动的风扇控制应用将失去可写 PWM、无法调速。该操作不可撤销。"
+      },
+      {
+        "type": "text",
+        "field": "wizard_data_action",
+        "label": "keep = 保留驱动（默认）；delete = 完全移除驱动",
+        "initValue": "keep",
+        "rules": [
+          { "required": true, "message": "请填写 keep 或 delete" },
+          { "pattern": "^(keep|delete)$", "message": "只能填写 keep 或 delete（小写）" }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,55 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Called before the application is removed.
+#
+# wizard_data_action (set by the uninstall wizard):
+#   keep   (default) only remove the app files, leave the loaded driver alone;
+#   delete           fully remove the nct6683 module; the fan falls back to
+#                    EC/BIOS control (no mainline reload).
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-${APPDEST}/var}"
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+MODULE_ROOT="/lib/modules"
+MODULE="nct6683"
+MODPROBE="/sbin/modprobe"
+DEPMOD="/sbin/depmod"
+
+mkdir -p "$PKGVAR" 2>/dev/null
+
+note() {
+    echo "nct6683x: $1"
+    [ -n "$LOG" ] && echo "nct6683x: $1" >> "$LOG" 2>/dev/null
+    return 0
+}
+
+ACTION="${wizard_data_action:-keep}"
+if [ "$ACTION" != "delete" ]; then
+    note "卸载：保留驱动（完全移除请在向导里填 delete）"
+    exit 0
+fi
+
+note "卸载：开始完全移除驱动"
+
+# Remove the prebuilt payload copy from updates/nct6683x for every kernel.
+rm -f "${MODULE_ROOT}"/*/updates/nct6683x/${MODULE}.ko.xz 2>/dev/null
+rm -f "${MODULE_ROOT}"/*/updates/nct6683x/${MODULE}.ko 2>/dev/null
+rmdir "${MODULE_ROOT}"/*/updates/nct6683x 2>/dev/null
+
+# Refresh module indexes so modprobe no longer points at the removed
+# updates/ copy and the index stays consistent with the filesystem.
+if [ -x "$DEPMOD" ]; then
+    "$DEPMOD" 2>/dev/null || true
+fi
+
+# Unload the patched module. Do NOT reload the mainline driver: the fan
+# falls back to EC/BIOS control on its own, and reloading mainline would keep
+# it resident and block a later reinstall of the patched module.
+if [ -x "$MODPROBE" ]; then
+    "$MODPROBE" -r "$MODULE" 2>/dev/null || true
+fi
+
+note "卸载：驱动已移除，风扇交由 EC/BIOS 接管"
+exit 0

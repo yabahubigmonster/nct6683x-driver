@@ -1,0 +1,127 @@
+# nct6683x — NCT6683 可写 PWM 驱动
+
+为 Nuvoton **NCT6683D / NCT6686D / NCT6687D** 硬件监控芯片提供 **PWM 写入** 能力的 Linux 内核驱动（模块名 `nct6683`）。
+
+内核主线自带的 `nct6683` 驱动只能读取温度、转速、电压，`pwmN` 是只读的，也无法切换风扇模式。本驱动基于主线驱动和社区可写补丁 [branchmispredictor/asrock-nct6683](https://github.com/branchmispredictor/asrock-nct6683)，对白名单内的 ASRock 主板开放 `pwmN` / `pwmN_enable` 写入；并补了一处安全收尾：
+
+- **装载（probe）时清除 manual 位**：驱动加载后风扇默认交还 EC/BIOS 智能曲线；
+- **卸载（`.remove`）时同样清除 manual 位**：`modprobe -r nct6683` 时把风扇交还 EC/BIOS，不会停在最后一次写入的固定占空比。
+
+> 当前版本 **1.0.10**。fnOS 安装包内置 `6.18.18.c1186-trim` 与 `6.18.18.c1274-trim` 两个内核的预编译模块，安装时按 `uname -r` 自动匹配；其他内核请自行编译（见 [docs/fnOS打包与内核适配.md](docs/fnOS打包与内核适配.md)）。
+
+## 支持的主板
+
+驱动按 DMI 主板型号白名单开放可写 PWM（源码 `driver/nct6683.c` 的 `CUSTOMER_MATCHES_DMI_BOARD` 表）：
+
+- ASRock B550 Taichi Razer Edition
+- ASRock B550 Taichi
+- ASRock B650I Lightning WiFi
+- ASRock A620I Lightning WiFi
+- ASRock X570 Creator
+- ASRock TRX40 Creator
+- ASRock B650E Steel Legend WiFi
+- ASRock X670E Steel Legend
+- ASRock Z890 Nova WiFi
+- ASRock Z370M Pro4
+
+不在列表里的主板：驱动仍能识别芯片并读取传感器，但 `pwmN` 只读、不会出现 `pwmN_enable`。未知厂商的板子可以用 `insmod nct6683.ko force=1` / `modprobe nct6683 force=1` 强制识别，但不会因此获得写权限。
+
+## 安装
+
+### 方式一：fnOS（推荐）
+
+从本仓库 Releases 下载 `nct6683x-<版本>-x86-fn.fpk`，然后任选一种：
+
+- 飞牛 **应用中心 → 手动安装**，选择该 fpk；
+- 或 SSH 执行 `sudo appcenter-cli install-fpk nct6683x-1.0.10-x86-fn.fpk -v <卷号>`。
+
+安装脚本做的事：按当前 `uname -r` 找到包内的 `nct6683x_<内核>-amd64/nct6683.ko.xz`，复制到 `/lib/modules/<内核>/updates/nct6683x/`，`depmod`，先 `modprobe -r nct6683` 卸掉同名主线只读版，再 `modprobe nct6683`，最后检查 `/sys/class/hwmon/hwmon*/pwm*_enable` 是否出现——没有可写节点会直接报安装失败，不会静默降级。
+
+当前包内支持的内核见 `build/package/app/nct6683x_*-amd64/` 目录名；内核升级后需重新编译打包。
+
+### 方式二：DKMS / 手动编译（其他发行版）
+
+```bash
+cd driver
+sudo make dkms            # 需要 dkms 与当前内核头文件；会自动编译并安装
+# 或手动编译并安装：
+make -C /lib/modules/$(uname -r)/build M=$PWD modules
+sudo install -D nct6683.ko /lib/modules/$(uname -r)/updates/nct6683x/nct6683.ko
+sudo depmod -a
+sudo modprobe -r nct6683 2>/dev/null; sudo modprobe nct6683
+```
+
+两个注意点：
+
+- 模块名与主线相同（`nct6683`）。系统如果已加载主线只读版，`modprobe` 对同名已加载模块是 no-op，必须先 `sudo modprobe -r nct6683` 再加载。
+- 如果之前用 DKMS 在 `updates/dkms/` 里装过旧模块，请先移除，避免与 `updates/nct6683x/` 的同名模块冲突（`depmod` 按目录字母序只取第一个）。
+
+## 验证
+
+```bash
+lsmod | grep nct6683
+grep -l nct6683 /sys/class/hwmon/hwmon*/name     # 找到 nct6683 的 hwmon 节点
+HWMON=/sys/class/hwmon/hwmonX                    # 替换成上一步的节点
+ls $HWMON/pwm*_enable                            # 白名单主板应列出 pwm1_enable ...
+```
+
+`pwmN_enable` 语义（**本驱动**）：
+
+| 写入值 | 含义 |
+|---|---|
+| `1` | 手动模式：占空比由 `pwmN`（0–255）决定 |
+| `0` | 交还 EC/BIOS 自动控制 |
+
+其它值返回 `EINVAL`。这和标准 hwmon ABI 的「1=手动、2=自动」不同，原版 NiuFan 需要把 `auto` 改成 `0` 就是这个原因。
+
+手动测试（**会改变当前风扇转速**）：
+
+```bash
+echo 1   | sudo tee $HWMON/pwm1_enable
+echo 128 | sudo tee $HWMON/pwm1
+cat $HWMON/fan1_input                             # 看转速是否变化（部分主板通道编号不对应，见教程）
+echo 0   | sudo tee $HWMON/pwm1_enable            # 交还 EC/BIOS
+```
+
+## 卸载
+
+- **fnOS 安装包**：应用中心卸载。向导里默认 `keep` 只删应用文件、保留驱动；把输入改成 `delete` 会删除 `updates/nct6683x/nct6683.ko.xz`、`depmod` 并 `modprobe -r nct6683`，风扇交还 EC/BIOS。
+- **手动安装**：
+
+```bash
+sudo modprobe -r nct6683          # 触发 .remove，风扇交还 EC/BIOS
+sudo rm -rf /lib/modules/$(uname -r)/updates/nct6683x
+sudo depmod -a
+```
+
+卸载后不要去 `modprobe nct6683` 把主线只读版再拉起来。
+
+## 配合原版 NiuFan 使用
+
+原版 NiuFan 把 NCT6683 固定当成只读控制器，改 `fanhardware.py` 里两处参数即可用本驱动调速：
+
+👉 [原版 NiuFan 使用本驱动教程](docs/原版NiuFan使用教程.md)
+
+## 从源码构建 fnOS 安装包
+
+```powershell
+cd build
+python build_fpk.py package ..\dist\nct6683x-1.0.10-x86-fn.fpk
+python verify_fpk.py ..\dist\nct6683x-1.0.10-x86-fn.fpk
+```
+
+需要 Python 3，不依赖 fnpack。内核升级后怎么重编模块、怎么加新内核载荷，见 [docs/fnOS打包与内核适配.md](docs/fnOS打包与内核适配.md)。
+
+## 仓库结构
+
+| 目录 | 内容 |
+|---|---|
+| `driver/` | 驱动源码（独立、可 DKMS / make 编译） |
+| `build/` | fnOS fpk 打包源与脚本（`build_fpk.py`、`verify_fpk.py`、`package/`） |
+| `docs/` | 原版 NiuFan 教程、fnOS 打包与内核适配 |
+| `upstream/` | 上游源码快照（`branchmispredictor/asrock-nct6683` 提交 `e748f02` 的原始 tarball） |
+| `NOTICE.md` | 上游来源、许可证与修改记录 |
+
+## 许可
+
+本仓库遵循 **GNU GPL-2.0**（见 [LICENSE](LICENSE)）。驱动源码来自 Linux 内核与 [branchmispredictor/asrock-nct6683](https://github.com/branchmispredictor/asrock-nct6683)，版权与修改声明见 [NOTICE.md](NOTICE.md)。

@@ -1,0 +1,130 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# nct6683x lifecycle script: ensure / status.
+#
+# No resident daemon. "start" is a one-shot install of the nct6683 module:
+#   1. copy the prebuilt .ko(.xz) matching the running kernel from the payload
+#      directory (nct6683x_<kernel>-amd64/) to updates/nct6683x/;
+#   2. depmod + modprobe, then verify PWM write is available.
+#
+# No DKMS, no on-device build. If no prebuilt payload matches the running
+# kernel (e.g. after a kernel upgrade), the install fails explicitly and the
+# user waits for a matching package release.
+#
+# fnOS app centre env: TRIM_APPDEST (installed files), TRIM_PKGVAR (runtime data)
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-${APPDEST}/var}"
+LOG_FILE="${PKGVAR}/info.log"
+
+KVER="$(uname -r)"
+MODULE_ROOT="${MODULE_ROOT:-/lib/modules}"
+MODULE="nct6683"
+DEPMOD="/sbin/depmod"
+MODPROBE="/sbin/modprobe"
+
+mkdir -p "$PKGVAR" 2>/dev/null
+
+note() {
+    echo "nct6683x: $1"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] nct6683x: $1" >> "$LOG_FILE" 2>/dev/null
+}
+
+fail() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] nct6683x: $1" >> "$LOG_FILE" 2>/dev/null
+    echo "nct6683x: $1"
+    return 1
+}
+
+# Payload directory name for the running kernel.
+# Convention: nct6683x_<uname -r>-amd64/ (one directory per supported kernel).
+payload_dir() {
+    echo "nct6683x_${KVER}-amd64"
+}
+
+# Print the first module file found in a directory (empty if none).
+module_file() {
+    local dir="$1" f
+    for f in "${dir}/${MODULE}.ko.xz" "${dir}/${MODULE}.ko"; do
+        [ -f "$f" ] && { echo "$f"; return 0; }
+    done
+    return 1
+}
+
+# Copy the prebuilt payload into updates/nct6683x, which depmod resolves
+# ahead of the mainline kernel/drivers/hwmon read-only module.
+copy_prebuilt() {
+    local pd src f dst
+    pd="$(payload_dir)"
+    src="${APPDEST}/${pd}"
+    [ -d "$src" ] || { note "prebuilt dir not found: $src"; return 1; }
+    f="$(module_file "$src")" || { note "prebuilt module not found in $src"; return 1; }
+    dst="${MODULE_ROOT}/${KVER}/updates/nct6683x"
+    mkdir -p "$dst" || { fail "mkdir $dst failed"; return 1; }
+    cp -f "$f" "$dst/" || { fail "copy $(basename "$f") -> $dst failed"; return 1; }
+    note "prebuilt payload installed: $(basename "$f")"
+    return 0
+}
+
+reload_module() {
+    [ -x "$DEPMOD" ] || { fail "depmod not found at $DEPMOD"; return 1; }
+    "$DEPMOD" >> "$LOG_FILE" 2>&1 || { fail "depmod failed"; return 1; }
+    [ -x "$MODPROBE" ] || { fail "modprobe not found at $MODPROBE"; return 1; }
+    # 主线同名模块可能已加载（卸载后回落、或开机自动加载），必须先卸载，
+    # 否则 modprobe 不会替换，补丁版无法接管硬件、pwm 仍不可写。
+    "$MODPROBE" -r "$MODULE" >> "$LOG_FILE" 2>&1 \
+        || note "modprobe -r failed (module busy or not loaded)"
+    "$MODPROBE" "$MODULE" >> "$LOG_FILE" 2>&1 \
+        || note "modprobe returned non-zero (module may already be loaded)"
+    sleep 1
+    return 0
+}
+
+# PWM write is the discriminator: mainline read-only nct6683 reports
+# temperature/fan but exposes no pwm*_enable.
+check_writable() {
+    local base
+    for base in /sys/class/hwmon/hwmon*; do
+        [ -f "$base/name" ] || continue
+        [ "$(cat "$base/name" 2>/dev/null)" = "$MODULE" ] || continue
+        if ls "$base"/pwm*_enable >/dev/null 2>&1; then
+            note "driver writable: $base"
+            return 0
+        fi
+    done
+    note "no writable nct6683 pwm*_enable found"
+    return 1
+}
+
+ensure_driver() {
+    copy_prebuilt || {
+        fail "无适配 $KVER 的预构建模块（请等待适配版本发布后更新应用）"
+        return 1
+    }
+    reload_module || return 1
+    return 0
+}
+
+case "${1:-}" in
+start)
+    ensure_driver || exit 1
+    check_writable || exit 1
+    exit 0
+    ;;
+stop)
+    # No daemon to stop; deliberately do NOT unload the module here because the
+    # fan control app may still depend on it.
+    exit 0
+    ;;
+status)
+    check_writable
+    ;;
+ensure)
+    ensure_driver
+    ;;
+*)
+    exit 1
+    ;;
+esac

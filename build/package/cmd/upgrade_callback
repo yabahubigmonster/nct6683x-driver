@@ -1,0 +1,17 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Called after an upgrade: rebuild / reinstall the driver against the (possibly
+# new) running kernel, same one-shot path as a fresh install.
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-${APPDEST}/var}"
+LOG="${TRIM_TEMP_LOGFILE:-${PKGVAR}/upgrade.log}"
+
+mkdir -p "$PKGVAR" 2>/dev/null
+
+"${SCRIPT_DIR}/main" start >> "$LOG" 2>&1 \
+    || { echo "nct6683x: driver upgrade failed" >> "$LOG" 2>/dev/null; exit 1; }
+
+exit 0

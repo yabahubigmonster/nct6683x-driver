@@ -1,0 +1,4 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# No wizard fields are collected, so nothing to prepare before a config change.
+exit 0

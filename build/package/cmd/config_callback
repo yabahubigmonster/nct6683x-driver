@@ -1,0 +1,4 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# No persistent configuration, so there is nothing to apply here.
+exit 0
