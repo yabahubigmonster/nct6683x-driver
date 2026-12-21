@@ -36,6 +36,8 @@ sudo make dkms
 
 源码 `CUSTOMER_MATCHES_DMI_BOARD` 白名单：ASRock B550 Taichi Razer Edition、B550 Taichi、B650I Lightning WiFi、A620I Lightning WiFi、X570 Creator、TRX40 Creator、B650E Steel Legend WiFi、X670E Steel Legend、Z890 Nova WiFi、Z370M Pro4。
 
+> **实测说明**：仅 **ASRock Z370M Pro4** 经过实机测试；其余主板沿用上游白名单，未逐块实测，请自行测试并自行承担风险。
+
 白名单主板才暴露可写的 `pwmN` 与 `pwmN_enable`。
 
 ## `pwmN_enable` 语义（本驱动）

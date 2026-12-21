@@ -11,6 +11,10 @@
 
 ## 支持的主板
 
+> **实测说明**：本驱动目前仅在 **ASRock Z370M Pro4** 上完成实测。下列其余主板来自上游 `asrock-nct6683` 的白名单与提交记录，作者未逐块实机验证，**请自行测试，风险自负**。
+>
+> 首次使用建议先停掉风扇控制应用，手动写入 `pwmN_enable` / `pwmN` 观察对应风扇转速是否变化，确认通道对应关系正常后再交给应用做曲线调节；测试时可先设一个较高占空比，确认能回退自动后再做低占空比测试。
+
 驱动按 DMI 主板型号白名单开放可写 PWM（源码 `driver/nct6683.c` 的 `CUSTOMER_MATCHES_DMI_BOARD` 表）：
 
 - ASRock B550 Taichi Razer Edition
@@ -22,7 +26,7 @@
 - ASRock B650E Steel Legend WiFi
 - ASRock X670E Steel Legend
 - ASRock Z890 Nova WiFi
-- ASRock Z370M Pro4
+- ASRock Z370M Pro4（**已实测**）
 
 不在列表里的主板：驱动仍能识别芯片并读取传感器，但 `pwmN` 只读、不会出现 `pwmN_enable`。未知厂商的板子可以用 `insmod nct6683.ko force=1` / `modprobe nct6683 force=1` 强制识别，但不会因此获得写权限。
 

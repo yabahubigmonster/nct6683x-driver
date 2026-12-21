@@ -2,6 +2,8 @@
 
 适用：fnOS x86_64，主板在 [README 支持列表](../README.md#支持的主板) 内；官方应用 **NiuFan（风扇控制，`niufan`）** 默认只读 NCT6683，改 `fanhardware.py` 里两处参数即可用本驱动调速。
 
+> **实测说明**：本教程仅在 **ASRock Z370M Pro4** 上实机走通；其他主板尚未实测，请自行测试并自行承担风险。
+
 > 对照版本：NiuFan 2.3.5 与 2.4.1-1（两版 `fanhardware.py` 的 nct6683 段一致）。其他版本请以 `grep` 结果为准。
 > NiuFan 由 LiuFudi 开发，GPL-3.0-or-later，<https://github.com/LiuFudi/NiuFan>。本教程只教你怎么改自己 NAS 上的这份应用，仓库不分发修改后的安装包。
 >
