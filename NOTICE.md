@@ -43,3 +43,7 @@
 ## 关于原版 NiuFan（不在本仓库分发）
 
 原版 NiuFan（[LiuFudi/NiuFan](https://github.com/LiuFudi/NiuFan)）遵循 **GPL-3.0-or-later**，版权归 LiuFudi。本仓库**不包含也不分发** NiuFan 源码或修改后的安装包；`docs/原版NiuFan使用教程.md` 只说明用户如何修改自己 NAS 上已安装的官方应用（自用修改，不涉及再分发），其中引用的少量官方代码片段版权归 LiuFudi，按 GPL-3.0-or-later 使用。
+
+---
+
+> 文档由 DeepSeek 协助编写。

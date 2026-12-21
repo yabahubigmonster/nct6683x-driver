@@ -125,3 +125,7 @@ python verify_fpk.py ..\dist\nct6683x-1.0.10-x86-fn.fpk
 ## 许可
 
 本仓库遵循 **GNU GPL-2.0**（见 [LICENSE](LICENSE)）。驱动源码来自 Linux 内核与 [branchmispredictor/asrock-nct6683](https://github.com/branchmispredictor/asrock-nct6683)，版权与修改声明见 [NOTICE.md](NOTICE.md)。
+
+---
+
+> 文档由 DeepSeek 协助编写。

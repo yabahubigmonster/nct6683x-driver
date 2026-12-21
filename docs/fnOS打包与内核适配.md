@@ -94,3 +94,7 @@ python verify_fpk.py ..\dist\nct6683x-1.0.10-x86-fn.fpk
 | 重装后不能写 | 先 `sudo modprobe -r nct6683` 再重装；检查 `updates/dkms/` 是否留有旧模块（`depmod` 按目录字母序，dkms 排在 nct6683x 前） |
 | 升级 fnOS 后驱动失效 | 内核变了，旧 `vermagic` 不匹配，重编新内核 payload 后发新版本 |
 | `driver/` 的 Makefile 在 fpk 里不能用 | 正常：随包的 `app/driver/Makefile` 已去掉 DKMS 目标；完整构建用仓库根的 `driver/` |
+
+---
+
+> 文档由 DeepSeek 协助编写。

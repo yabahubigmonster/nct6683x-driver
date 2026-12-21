@@ -48,3 +48,7 @@ sudo make dkms
 ## 许可
 
 GPL-2.0（`LICENSE`）；文件头保留 `SPDX-License-Identifier: GPL-2.0-or-later` 与 Guenter Roeck 版权声明。修改记录见仓库根目录 `NOTICE.md`。
+
+---
+
+> 文档由 DeepSeek 协助编写。

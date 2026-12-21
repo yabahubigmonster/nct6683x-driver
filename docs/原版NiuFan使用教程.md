@@ -4,6 +4,8 @@
 
 > 对照版本：NiuFan 2.3.5 与 2.4.1-1（两版 `fanhardware.py` 的 nct6683 段一致）。其他版本请以 `grep` 结果为准。
 > NiuFan 由 LiuFudi 开发，GPL-3.0-or-later，<https://github.com/LiuFudi/NiuFan>。本教程只教你怎么改自己 NAS 上的这份应用，仓库不分发修改后的安装包。
+>
+> **建议交由 AI agent 协助修改**：本教程需要 SSH 登录 NAS 修改系统应用文件，步骤不多但手改容易出错。可以把本教程全文和 NAS 的访问方式交给支持终端操作的 AI agent，让它按「0 装驱动并验证 → 1 停用 NiuFan → 2 备份并改两处 → 3 启动」执行，改完再用 `diff` 和 `python3 -m py_compile` 复核；涉及硬件转速的操作，执行前请确认它只改了本教程列出的两处。
 
 ## 0. 先装好驱动并确认可写
 
@@ -118,3 +120,7 @@ sudo appcenter-cli start niufan
   正常应看到 `manual=1, auto=0,` 和 `controllable=True,`；若是原值就按第 2 步重改一遍。
 - **卸载本驱动前，请先把 `fanhardware.py` 恢复原样**（或重装官方 NiuFan）：驱动没了 `pwmN_enable` 节点，但被改过的官方应用仍以为自己可写，写节点会失败。
 - 修改系统文件有风险，请先备份；不要同时运行两个风扇控制应用抢同一组 PWM。
+
+---
+
+> 文档由 DeepSeek 协助编写。
