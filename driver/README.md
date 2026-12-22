@@ -17,7 +17,7 @@ sudo depmod -a
 sudo modprobe -r nct6683 2>/dev/null; sudo modprobe nct6683
 ```
 
-或者用 DKMS（需要 `dkms` 包与内核头文件，模块会装到 `updates/dkms/`）：
+或者用 DKMS（需要 `dkms` 包与内核头文件；通常装到 `/lib/modules/<内核>/updates/dkms/`，以本机 DKMS 配置为准）：
 
 ```bash
 sudo make dkms
@@ -29,7 +29,7 @@ sudo make dkms
 
 | 参数 | 类型 | 说明 |
 |---|---|---|
-| `force=1` | bool | 允许识别未知厂商/未知主板（默认只认白名单与已知型号）。不会因此开放 PWM 写入。 |
+| `force=1` | bool | 允许加载未知 customer ID 的主板（默认只识别已定义 customer ID 的芯片）；ASRock 可写 PWM 仍只对 DMI 白名单开放。 |
 | `pwm_set_delay=<微秒>` | int | 每次写 PWM 后延时；给「写完立刻回读」的程序（如 fan2go）用。 |
 
 ## 支持的主板
@@ -38,18 +38,18 @@ sudo make dkms
 
 > **实测说明**：仅 **ASRock Z370M Pro4** 经过实机测试；其余主板沿用上游白名单，未逐块实测，请自行测试并自行承担风险。
 
-白名单主板才暴露可写的 `pwmN` 与 `pwmN_enable`。
+ASRock DMI 白名单（`family_asrock_writable_pwm`）暴露可写的 `pwmN` 与 `pwmN_enable`。上游还保留 `family_mitac_generic` 的 `pwmN` 写权限（没有 `pwmN_enable`），其它家族为只读。
 
 ## `pwmN_enable` 语义（本驱动）
 
 - `1`：手动模式，`pwmN`（0–255）生效
 - `0`：交还 EC/BIOS 自动控制
 
-写其他值返回 `EINVAL`。模块 `probe` 与 `remove` 仅对白名单可写 PWM 主板（`customer_family == family_asrock_writable_pwm`，与 `pwmN_enable` 可见性同一判定）把所管理通道的 manual 位清零，所以这些主板加载后和卸载后风扇都由 EC/BIOS 控制；其它主板保持上游只读行为，不写 `FAN_CTRL_MODE`。
+写其他值返回 `EINVAL`。模块 `probe` 与 `remove` 仅对 ASRock 白名单可写 PWM 主板（`customer_family == family_asrock_writable_pwm`，与 `pwmN_enable` 可见性同一判定）把所管理通道的 manual 位清零，所以这些主板加载后和卸载后风扇都由 EC/BIOS 控制；其它主板保持上游原有行为，本驱动不额外写 `FAN_CTRL_MODE`。
 
 ## 许可
 
-GPL-2.0（`LICENSE`）；文件头保留 `SPDX-License-Identifier: GPL-2.0-or-later` 与 Guenter Roeck 版权声明。修改记录见仓库根目录 `NOTICE.md`。
+GPL-2.0-or-later（仓库根 `LICENSE` 为 GPL v2 全文）；文件头保留 `SPDX-License-Identifier: GPL-2.0-or-later` 与 Guenter Roeck 版权声明。修改记录见仓库根目录 `NOTICE.md`。
 
 ---
 

@@ -84,7 +84,7 @@ def main():
         if "modules-load.d" in un_txt:
             errors.append("cmd/uninstall_init 残留自启清理")
         if "depmod" not in un_txt:
-            errors.append("cmd/uninstall_init 缺少 depmod（回落主线）")
+            errors.append("cmd/uninstall_init 缺少 depmod（刷新模块索引）")
         # install/upgrade 回调必须走 start（含可写校验），不能走 ensure
         for cb in ("cmd/install_callback", "cmd/upgrade_callback"):
             txt = tar.extractfile(members[cb]).read().decode("utf-8")

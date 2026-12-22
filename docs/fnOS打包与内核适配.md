@@ -55,21 +55,23 @@ python verify_fpk.py ..\dist\nct6683x-1.0.11-x86-fn.fpk
 
    ```bash
    tar xzf headers-<KVER>.tar.gz -C /usr/src/      # 或解到任意目录
-   cp config-<KVER> /usr/src/linux-headers-<KVER>/.config
+   # 需要写 /usr/src 权限时加 sudo
+   sudo cp config-<KVER> /usr/src/linux-headers-<KVER>/.config
    cd driver
    make -C /usr/src/linux-headers-<KVER> M=$PWD CC=gcc-12 modules
    ```
 
-   - **必须 `CC=gcc-12`**：fnOS 内核用 gcc 12.2 编译且开了 `CONFIG_INIT_STACK_ALL_ZERO`（CFLAGS 带 `-ftrivial-auto-var-init=zero`），gcc 11 不认这个选项。
-   - 编译机不需要和目标机同发行版，但内核版本号必须一致；headers 包自带 `Module.symvers`、`include/config/auto.conf` 与预编译 modpost，编外部模块够用。
+   - **本次 6.18 内核载荷使用 `gcc-12` 编译**：内核开了 `CONFIG_INIT_STACK_ALL_ZERO`（CFLAGS 带 `-ftrivial-auto-var-init=zero`），gcc 11 不认这个选项；新内核请按 `/proc/version` 或内核构建信息确认对应工具链。
+   - 编译机不需要和目标机同发行版，但内核版本、配置与 vermagic 必须一致；headers 包自带 `Module.symvers`、`include/config/auto.conf` 与预编译 modpost，编外部模块够用。
 
 3. **压缩并放入 payload 目录**：
 
    ```bash
-   python3 -c "import lzma; d=open('nct6683.ko','rb').read(); open('nct6683.ko.xz','wb').write(lzma.compress(d, preset=6))"
-   # 或：xz -6 -c nct6683.ko > nct6683.ko.xz
+   # 以下在仓库根目录执行（如果还在 driver/，先 cd ..）
+   python3 -c "import lzma; d=open('driver/nct6683.ko','rb').read(); open('driver/nct6683.ko.xz','wb').write(lzma.compress(d, preset=6))"
+   # 或：xz -6 -c driver/nct6683.ko > driver/nct6683.ko.xz
    mkdir -p build/package/app/nct6683x_<KVER>-amd64
-   cp nct6683.ko.xz build/package/app/nct6683x_<KVER>-amd64/
+   cp driver/nct6683.ko.xz build/package/app/nct6683x_<KVER>-amd64/
    ```
 
    校验 vermagic 与目录名一致后再打包（`modinfo nct6683.ko | grep vermagic`，或在构建机 `strings`/Python 读 `vermagic=` 字段）。写进 `vermagic` 的版本不等于目录名里的 `<KVER>` 时，装上去必然失败。
@@ -80,10 +82,10 @@ python verify_fpk.py ..\dist\nct6683x-1.0.11-x86-fn.fpk
 
 ## 安装包运行逻辑（排障用）
 
-- `cmd/main start`：拷贝匹配的 `nct6683.ko.xz` 到 `updates/nct6683x/` → `/sbin/depmod` → `/sbin/modprobe -r nct6683`（先卸可能已加载的同名主线模块）→ `/sbin/modprobe nct6683` → 在 `/sys/class/hwmon/hwmon*` 中找 `name == nct6683` 的节点并确认存在 `pwm*_enable`。任一步失败返回非 0，安装回调据此报安装失败。
+- `cmd/main start`：拷贝匹配的 `nct6683.ko.xz` 到 `updates/nct6683x/` → `/sbin/depmod` → `/sbin/modprobe -r nct6683`（先卸可能已加载的同名主线模块）→ `/sbin/modprobe nct6683` → 在 `/sys/class/hwmon/hwmon*` 中找 `name` 为 `nct6683` / `nct6686` / `nct6687` 的节点并确认存在 `pwm*_enable`。`depmod` 失败或最终找不到带 `pwm*_enable` 的节点都会返回非 0，安装回调据此报安装失败（`modprobe` 返回非 0 时脚本记录日志后继续检查可写节点）。
 - `cmd/main stop`：空操作（不卸载模块；应用本身无守护进程）。
-- `cmd/uninstall_init`：向导字段 `wizard_data_action` 为 `keep`（默认）只删应用文件；为 `delete` 时删除 `updates/nct6683x/` 下的模块、`depmod`、`modprobe -r nct6683`，**不**重载主线。
-- 不自带开机自启：`nct6683` 是平台驱动，配合风扇控制应用时由应用的模块扫描（`modprobe nct6683`）加载，或由 depmod/udev 在设备匹配时加载。
+- `cmd/uninstall_init`：向导字段 `wizard_data_action` 为 `keep`（默认）只删应用文件；为 `delete` 时删除 `/lib/modules/*/updates/nct6683x/` 下所有内核的 `nct6683.ko(.xz)`，执行 `depmod`、`modprobe -r nct6683`，**不**重载主线。
+- 不自带开机自启：安装包不写 `modules-load.d`，模块也不依赖 udev 自动匹配；安装/升级回调会执行 `main start` 立即加载。重启或卸载重装后若未加载，需由风扇控制应用调用 `modprobe nct6683` 或手动执行 `sudo modprobe nct6683`。
 
 ## 常见问题
 
@@ -93,7 +95,7 @@ python verify_fpk.py ..\dist\nct6683x-1.0.11-x86-fn.fpk
 | 安装成功但没 `pwm*_enable` | 是否误加载主线只读版：`lsmod \| grep nct6683`、`modinfo nct6683 \| grep filename` 看路径是否在 `updates/nct6683x/` |
 | 重装后不能写 | 先 `sudo modprobe -r nct6683` 再重装；检查 `updates/dkms/` 是否留有旧模块（`depmod` 按目录字母序，dkms 排在 nct6683x 前） |
 | 升级 fnOS 后驱动失效 | 内核变了，旧 `vermagic` 不匹配，重编新内核 payload 后发新版本 |
-| `driver/` 的 Makefile 在 fpk 里不能用 | 正常：随包的 `app/driver/Makefile` 已去掉 DKMS 目标；完整构建用仓库根的 `driver/` |
+| `driver/` 的 Makefile 与仓库根不同 | 随包的 `app/driver/Makefile` 只保留编译目标（没有 DKMS 目标）；需要 DKMS 请用仓库根 `driver/`，目标机上直接 `make` 或 `make -C /lib/modules/$(uname -r)/build M=$PWD modules` 仍可编译 |
 
 ---
 

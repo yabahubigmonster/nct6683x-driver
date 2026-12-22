@@ -85,16 +85,20 @@ reload_module() {
 # PWM write is the discriminator: mainline read-only nct6683 reports
 # temperature/fan but exposes no pwm*_enable.
 check_writable() {
-    local base
+    local base name
     for base in /sys/class/hwmon/hwmon*; do
         [ -f "$base/name" ] || continue
-        [ "$(cat "$base/name" 2>/dev/null)" = "$MODULE" ] || continue
+        name="$(cat "$base/name" 2>/dev/null)"
+        case "$name" in
+            nct6683|nct6686|nct6687) ;;
+            *) continue ;;
+        esac
         if ls "$base"/pwm*_enable >/dev/null 2>&1; then
             note "driver writable: $base"
             return 0
         fi
     done
-    note "no writable nct6683 pwm*_enable found"
+    note "no writable nct6683/nct6686/nct6687 pwm*_enable found"
     return 1
 }
 

@@ -16,7 +16,7 @@
 
 ```bash
 lsmod | grep nct6683
-for h in /sys/class/hwmon/hwmon*; do [ -f "$h/name" ] && echo "$h $(cat "$h/name")"; done | grep nct6683
+for h in /sys/class/hwmon/hwmon*; do [ -f "$h/name" ] && echo "$h $(cat "$h/name")"; done | grep -E 'nct668[367]'
 # 假设输出为 /sys/class/hwmon/hwmon3 nct6683
 ls /sys/class/hwmon/hwmon3/pwm*_enable
 ```
@@ -36,16 +36,17 @@ sudo appcenter-cli stop niufan
 
 ## 2. 备份并修改 `fanhardware.py`
 
-应用文件路径：`/var/apps/niufan/target/server/fanhardware.py`
-（找不到时用 `find /var/apps/niufan -name fanhardware.py` 定位。）
+常见路径：`/var/apps/niufan/target/server/fanhardware.py`（按 fnOS 应用安装布局；不同版本或安装位置可能不同，找不到时用 `find` 定位）。
 
 ```bash
 F=/var/apps/niufan/target/server/fanhardware.py
+[ -f "$F" ] || F="$(sudo find /var/apps/niufan -name fanhardware.py -print -quit)"
+echo "$F"
 sudo cp -a "$F" "$F.bak-$(date +%Y%m%d)"
 grep -n 'key="nct6683"' "$F"
 ```
 
-用 `sudo nano "$F"` 或 `sudo vi "$F"` 打开，跳到 `key="nct6683"` 那一段（大约在 140 行附近）。**只改两处**：
+用 `sudo nano "$F"` 或 `sudo vi "$F"` 打开，按上面的 `grep` 行号跳到 `key="nct6683"` 那一段（不同版本行号可能不同，以实际搜索结果为准）。**只改两处**：
 
 ```diff
          key="nct6683",
@@ -84,13 +85,13 @@ sudo appcenter-cli start niufan
 | 参数 | 官方原值 | 改成 | 原因 |
 |---|---|---|---|
 | `controllable` | `False` | `True` | 官方因主线 `nct6683` 禁写 PWM 而把这个控制器钉死为只读；换成可写驱动后要放开。 |
-| `auto` | `2` | `0` | 本驱动的 `pwmN_enable` 只接受 `0`/`1`：`1` = 手动、`0` = 交还 EC/BIOS 自动控制。写 `2` 会返回 `EINVAL`，自动模式每个控制周期都会写失败；恢复通道时若没有快照可还原，官方会退化为「手动 + 全速」，把风扇拉满。 |
+| `auto` | `2` | `0` | 本驱动的 `pwmN_enable` 只接受 `0`/`1`：`1` = 手动、`0` = 交还 EC/BIOS 自动控制（标准 hwmon ABI 的 `0` 是全速/不控制，本驱动含义不同）。写 `2` 会返回 `EINVAL`，自动模式每个控制周期都会写失败；恢复通道时若没有快照可还原，官方会退化为「手动 + 全速」，把风扇拉满。 |
 
 ## 4.（选做）ASRock Z370M Pro4：修 CH3 转速读数为 0
 
 这块板上 SYSFAN2 的 PWM 是 `pwm3`，但转速信号在 `fan4`（`fan3` 是空接口）。官方按序号直配，CH3 能调速但转速永远显示 0，标定也会说「调速无效」。不影响其它通道。
 
-若要修正，在同一个文件里找 `FanChannel.__init__`（2.4.1 里约 628 行）的这一行：
+若要修正，在同一个文件里找 `FanChannel.__init__` 里的这一行（不同版本行号可能不同，可用 `grep -n 'path_rpm = os.path.join' "$F"` 定位）：
 
 ```python
         self.path_rpm = os.path.join(hwmon, "fan%d_input" % index)
