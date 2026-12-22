@@ -9,7 +9,7 @@
  * Copyright (C) 2012, 2013  Guenter Roeck <linux@roeck-us.net>
  *
  * Modified for nct6683x: 2026-12-01 新增 .remove 回调与 probe 清 manual 位；
- * 2026-12-22 公开仓库整理，并给清位加 family_asrock_writable_pwm 条件，
+ * 2026-12-22 整理发布，并给清位加 family_asrock_writable_pwm 条件，
  * 仅白名单可写 PWM 主板生效；卸载/加载时把风扇交还 EC/BIOS。
  * 修改明细见仓库根目录 NOTICE.md。
  *
