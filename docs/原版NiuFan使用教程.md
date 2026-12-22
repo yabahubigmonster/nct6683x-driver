@@ -11,7 +11,7 @@
 
 ## 0. 先装好驱动并确认可写
 
-1. 从本仓库 Releases 下载 `nct6683x-1.0.10-x86-fn.fpk`，在飞牛 **应用中心 → 手动安装**（或 `sudo appcenter-cli install-fpk nct6683x-1.0.10-x86-fn.fpk -v <卷号>`）。
+1. 从本仓库 Releases 下载 `nct6683x-1.0.11-x86-fn.fpk`，在飞牛 **应用中心 → 手动安装**（或 `sudo appcenter-cli install-fpk nct6683x-1.0.11-x86-fn.fpk -v <卷号>`）。
 2. SSH 登录 NAS（管理员账号），确认驱动已装载且可写节点存在：
 
 ```bash

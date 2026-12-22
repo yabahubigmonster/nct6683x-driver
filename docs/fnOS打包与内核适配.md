@@ -29,8 +29,8 @@ build/
 在 `build/` 目录下（Windows PowerShell / Linux 均可）：
 
 ```powershell
-python build_fpk.py package ..\dist\nct6683x-1.0.10-x86-fn.fpk
-python verify_fpk.py ..\dist\nct6683x-1.0.10-x86-fn.fpk
+python build_fpk.py package ..\dist\nct6683x-1.0.11-x86-fn.fpk
+python verify_fpk.py ..\dist\nct6683x-1.0.11-x86-fn.fpk
 ```
 
 `build_fpk.py` 会现场打 `app.tgz`、算 MD5 写入 fpk 内 `manifest` 的 `checksum`（不回写源目录里的 manifest）。
