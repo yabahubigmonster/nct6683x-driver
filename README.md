@@ -4,8 +4,8 @@
 
 fnOS 当前 6.18 内核自带的 `nct6683` 驱动对 ASRock 主板只能读取温度、转速、电压，`pwmN` 是只读的，也没有 `pwmN_enable`。本驱动基于主线驱动和社区可写补丁 [branchmispredictor/asrock-nct6683](https://github.com/branchmispredictor/asrock-nct6683)，对白名单内的 ASRock 主板开放 `pwmN` / `pwmN_enable` 写入；并补了一处安全收尾：
 
-- **装载（probe）时清除 manual 位**：驱动加载后风扇默认交还 EC/BIOS 智能曲线；
-- **卸载（`.remove`）时同样清除 manual 位**：`modprobe -r nct6683` 时把风扇交还 EC/BIOS，不会停在最后一次写入的固定占空比。
+- **装载（probe）时清除 manual 位（仅白名单主板）**：白名单主板驱动加载后风扇默认交还 EC/BIOS 智能曲线；其它主板保持上游只读行为，不写 `FAN_CTRL_MODE`；
+- **卸载（`.remove`）时同样清除 manual 位（仅白名单主板）**：白名单主板 `modprobe -r nct6683` 时把风扇交还 EC/BIOS，不会停在最后一次写入的固定占空比。
 
 > 主线动态（2026-12-22 复查）：Linux `master` 的 `drivers/hwmon/nct6683.c` 自 2026-12-17 起开始为部分新主板（如 ASRock B850 Steel Legend WiFi、BC-250 等，以及部分 MSI NCT6687D，按 customer ID 白名单）加入原生 PWM 与 `pwmN_enable`，但尚未进入 v6.18 / v6.19-rc1，fnOS 6.18.18 不包含；已实测的 ASRock Z370M Pro4 也未列入该批新增支持。另外，主线新版 `pwmN_enable` 是 `1 = 手动 / 2 = 自动`，与本驱动的 `1 = 手动 / 0 = 交还 EC/BIOS` 不同，不能把本教程的 `auto=0` 套到主线新版驱动上。
 

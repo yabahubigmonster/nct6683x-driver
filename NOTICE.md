@@ -14,14 +14,14 @@
 
 功能改动全部集中在 `nct6683.c`（其余文件为打包脚本、文档、上游原样文件）：
 
-1. **probe 时清除 manual 位**（2026-12-01）
-   `nct6683_probe()` 在 `nct6683_setup_fans()` 之后，对 `have_pwm` 覆盖的 PWM 通道清 `NCT6683_REG_FAN_CTRL_MODE` 的 manual 位并写回寄存器。效果：模块加载完成后风扇默认由 EC/BIOS 智能曲线控制，直到有程序主动写入 `pwmN_enable=1`。
-2. **新增 `.remove` 回调 `nct6683_remove()`**（2026-12-01）
-   `modprobe -r nct6683` 时清 manual 位并写回寄存器，把风扇交还 EC/BIOS。否则卸载时若处于 manual 模式，manual 位残留会让风扇停在最后一次写入的固定占空比而不是 BIOS 曲线，有导致过热风险。
+1. **probe 时清除 manual 位（仅白名单可写 PWM 主板）**（2026-12-01；2026-12-22 加 family 条件）
+   `nct6683_probe()` 在 `nct6683_setup_fans()` 之后，仅当 `data->have_pwm` 且 `data->customer_family == family_asrock_writable_pwm` 时，清 `NCT6683_REG_FAN_CTRL_MODE` 的 manual 位并写回寄存器。效果：白名单主板上模块加载完成后风扇默认由 EC/BIOS 智能曲线控制，直到有程序主动写入 `pwmN_enable=1`。`customer_family` 字段、`family_asrock_writable_pwm` 枚举和 DMI 判定均来自上游原版 e748f02，这里复用与 `pwm_enable` 可见性完全相同的判定；其它主板保持上游只读行为，不写 `FAN_CTRL_MODE`。
+2. **新增 `.remove` 回调 `nct6683_remove()`（仅白名单可写 PWM 主板）**（2026-12-01；2026-12-22 加 family 条件）
+   `modprobe -r nct6683` 时，同样仅在 `have_pwm` 且 `customer_family == family_asrock_writable_pwm` 时清 manual 位并写回寄存器，把风扇交还 EC/BIOS。否则卸载时若处于 manual 模式，manual 位残留会让风扇停在最后一次写入的固定占空比而不是 BIOS 曲线，有导致过热风险。
 3. **注释更新**（2026-12-01，2026-12-22）
-   文件头保留 GPL-2.0 第 2(a) 条要求的「已修改」声明；2026-12-22 公开仓库整理时仅把署名表述从内部应用名改为 `nct6683x`，并补注修改明细见本文件。**无代码改动**。
+   文件头保留 GPL-2.0 第 2(a) 条要求的「已修改」声明；2026-12-22 更新修改摘要（加入 family 条件说明）并补注修改明细见本文件。
 
-> 说明：fnOS 安装包内 `build/package/app/nct6683x_6.18.18.*-amd64/nct6683.ko.xz` 两个预编译模块由上述功能代码编译，与当前 `driver/nct6683.c` 只差文件头注释。
+> 说明：当前 Release v1.0.10 的 fnOS 安装包内 `build/package/app/nct6683x_6.18.18.*-amd64/nct6683.ko.xz` 两个预编译模块由 2026-12-01 版功能代码（未加 family 条件）编译；仓库 `main` 已补上 2026-12-22 的 family 条件，待重打 1.0.11 时同步更新预编译模块。
 
 ## 本仓库原创部分
 

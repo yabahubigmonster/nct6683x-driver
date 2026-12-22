@@ -8,8 +8,9 @@
  * Derived from nct6775 driver
  * Copyright (C) 2012, 2013  Guenter Roeck <linux@roeck-us.net>
  *
- * Modified for nct6683x: 2026-12-01 新增 .remove 回调与 probe 清 manual 位，
- * 卸载/加载时把风扇交还 EC/BIOS。另见 2026-12-22 公开仓库整理（仅改本注释）。
+ * Modified for nct6683x: 2026-12-01 新增 .remove 回调与 probe 清 manual 位；
+ * 2026-12-22 公开仓库整理，并给清位加 family_asrock_writable_pwm 条件，
+ * 仅白名单可写 PWM 主板生效；卸载/加载时把风扇交还 EC/BIOS。
  * 修改明细见仓库根目录 NOTICE.md。
  *
  * Supports the following chips:
@@ -1407,8 +1408,13 @@ static int nct6683_probe(struct platform_device *pdev)
 	nct6683_setup_fans(data);
 	nct6683_setup_sensors(data);
 
-	/* 加载时清 manual 位：风扇默认交 EC/BIOS 智能曲线，和 nct6683_remove 对称 */
-	if (data->have_pwm) {
+	/*
+	 * 加载时清 manual 位：仅限白名单可写 PWM 主板（与 pwm_enable 可见性
+	 * 判定同一 family），风扇默认交 EC/BIOS 智能曲线，和 nct6683_remove 对称。
+	 * 其它主板保持上游只读行为，不写 FAN_CTRL_MODE。
+	 */
+	if (data->have_pwm &&
+	    data->customer_family == family_asrock_writable_pwm) {
 		u8 mode = nct6683_read(data, NCT6683_REG_FAN_CTRL_MODE);
 		mode &= ~data->have_pwm;
 		nct6683_write(data, NCT6683_REG_FAN_CTRL_MODE, mode);
@@ -1490,13 +1496,19 @@ static void nct6683_remove(struct platform_device *pdev)
 	 * those bits survive removal and the EC keeps driving the fans at the
 	 * last written fixed duty cycle instead of the BIOS fan curve, which can
 	 * overheat the box.
+	 *
+	 * 仅对白名单可写 PWM 主板执行（与 pwm_enable 可见性判定同一 family）；
+	 * 其它主板上游本来就不写 FAN_CTRL_MODE，卸载时同样保持不碰。
 	 */
-	mutex_lock(&data->update_lock);
-	mode = nct6683_read(data, NCT6683_REG_FAN_CTRL_MODE);
-	mode &= ~data->have_pwm;
-	nct6683_write(data, NCT6683_REG_FAN_CTRL_MODE, mode);
-	data->pwm_enable = mode;
-	mutex_unlock(&data->update_lock);
+	if (data->have_pwm &&
+	    data->customer_family == family_asrock_writable_pwm) {
+		mutex_lock(&data->update_lock);
+		mode = nct6683_read(data, NCT6683_REG_FAN_CTRL_MODE);
+		mode &= ~data->have_pwm;
+		nct6683_write(data, NCT6683_REG_FAN_CTRL_MODE, mode);
+		data->pwm_enable = mode;
+		mutex_unlock(&data->update_lock);
+	}
 }
 
 #ifdef CONFIG_PM

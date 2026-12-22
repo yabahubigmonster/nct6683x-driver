@@ -45,7 +45,7 @@ sudo make dkms
 - `1`：手动模式，`pwmN`（0–255）生效
 - `0`：交还 EC/BIOS 自动控制
 
-写其他值返回 `EINVAL`。模块 `probe` 与 `remove` 都会把所管理通道的 manual 位清零，所以加载后和卸载后风扇都由 EC/BIOS 控制。
+写其他值返回 `EINVAL`。模块 `probe` 与 `remove` 仅对白名单可写 PWM 主板（`customer_family == family_asrock_writable_pwm`，与 `pwmN_enable` 可见性同一判定）把所管理通道的 manual 位清零，所以这些主板加载后和卸载后风扇都由 EC/BIOS 控制；其它主板保持上游只读行为，不写 `FAN_CTRL_MODE`。
 
 ## 许可
 
